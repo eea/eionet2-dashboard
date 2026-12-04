@@ -1,5 +1,6 @@
 import { createEvent } from 'ics';
 import { differenceInMinutes, format } from 'date-fns';
+import { logError } from './apiProvider';
 
 export function createIcs(meeting, organizerEmail, description, participant) {
   let result, duration;
@@ -35,6 +36,10 @@ export function createIcs(meeting, organizerEmail, description, participant) {
   };
 
   createEvent(event, (error, value) => {
+    if (error) {
+      logError(error);
+      return;
+    }
     const blob = new Blob([value], { type: 'text/plain;charset=utf-8' });
     result = blob;
   });

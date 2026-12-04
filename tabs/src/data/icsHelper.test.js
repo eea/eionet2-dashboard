@@ -1,8 +1,12 @@
 jest.mock('ics', () => ({
   createEvent: jest.fn(),
 }));
+jest.mock('./apiProvider', () => ({
+  logError: jest.fn(),
+}));
 
 const { createEvent } = require('ics');
+const { logError } = require('./apiProvider');
 const { createIcs } = require('./icsHelper');
 
 describe('createIcs', () => {
@@ -72,5 +76,26 @@ describe('createIcs', () => {
     const eventArg = createEvent.mock.calls[0][0];
     expect(eventArg.duration).toEqual({ minutes: 45 });
     expect(eventArg.url).toBeUndefined();
+  });
+
+  test('logs the error and returns undefined when the event cannot be created', () => {
+    const error = new Error('runes is not a function');
+    createEvent.mockImplementation((event, callback) => {
+      callback(error, null);
+    });
+    const meeting = {
+      MeetingStart: '2025-01-01T10:00:00.000Z',
+      MeetingEnd: '2025-01-01T11:00:00.000Z',
+      Title: 'Failing meeting',
+    };
+    const participant = {
+      ParticipantName: 'Jane Doe',
+      Email: 'jane@example.org',
+    };
+
+    const blob = createIcs(meeting, 'organizer@example.org', 'Description', participant);
+
+    expect(logError).toHaveBeenCalledWith(error);
+    expect(blob).toBeUndefined();
   });
 });
