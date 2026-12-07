@@ -88,6 +88,7 @@ describe('AtAGlance', () => {
     getConsultations.mockResolvedValue([
       {
         Year: new Date().getFullYear(),
+        Startdate: new Date(new Date().getTime() - 2 * 86400000),
         Deadline: new Date(new Date().getTime() - 86400000),
         ConsultationType: 'Consultation',
         Respondants: ['RO'],
@@ -95,6 +96,7 @@ describe('AtAGlance', () => {
       },
       {
         Year: new Date().getFullYear(),
+        Startdate: new Date(new Date().getTime() - 2 * 86400000),
         Deadline: new Date(new Date().getTime() - 86400000),
         ConsultationType: 'Enquiry',
         Respondants: ['RO'],
