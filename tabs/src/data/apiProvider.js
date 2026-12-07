@@ -101,23 +101,40 @@ const sharepointSiteId = process.env.REACT_APP_SHAREPOINT_SITE_ID,
   configurationListId = process.env.REACT_APP_CONFIGURATION_LIST_ID;
 
 let _configuration;
-export async function getConfiguration() {
-  try {
-    if (!_configuration) {
-      const response = await apiGet(
-        '/sites/' + sharepointSiteId + '/lists/' + configurationListId + '/items?$expand=fields',
-      );
-      _configuration = {};
-      response.graphClientMessage.value.forEach(function (item) {
-        _configuration[item.fields.Title] = item.fields.Value;
-      });
-      _configuration.SharepointSiteId = sharepointSiteId;
-    }
-    return _configuration;
-  } catch (err) {
-    console.log(err);
-    return undefined;
+let _configurationRequest;
+
+async function loadConfiguration() {
+  const configuration = {};
+  let path =
+    '/sites/' + sharepointSiteId + '/lists/' + configurationListId + '/items?$expand=fields';
+  while (path) {
+    const response = await apiGet(path);
+    response.graphClientMessage.value.forEach(function (item) {
+      configuration[item.fields.Title] = item.fields.Value;
+    });
+    path = response.graphClientMessage['@odata.nextLink'];
   }
+  configuration.SharepointSiteId = sharepointSiteId;
+  return configuration;
+}
+
+// Callers that arrive while the list is still loading share the same request instead of each
+// starting their own; a failed load is forgotten so the next call tries again.
+export async function getConfiguration() {
+  if (!_configurationRequest) {
+    _configurationRequest = loadConfiguration().then(
+      function (configuration) {
+        _configuration = configuration;
+        return configuration;
+      },
+      function (err) {
+        console.log(err);
+        _configurationRequest = undefined;
+        return undefined;
+      },
+    );
+  }
+  return _configurationRequest;
 }
 
 export async function logError(err, apiPath, data) {

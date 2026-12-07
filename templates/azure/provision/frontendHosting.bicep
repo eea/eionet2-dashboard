@@ -10,6 +10,8 @@ resource storage 'Microsoft.Storage/storageAccounts@2021-06-01' = {
   name: storageName
   properties: {
     supportsHttpsTrafficOnly: true
+    minimumTlsVersion: 'TLS1_2'
+    allowBlobPublicAccess: false
   }
   sku: {
     name: storageSku // You can follow https://aka.ms/teamsfx-bicep-add-param-tutorial to add frontendHostingStorageSku property to provisionParameters to override the default value "Standard_LRS".

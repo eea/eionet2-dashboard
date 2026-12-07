@@ -55,17 +55,17 @@ Local development also needs the CRA dev-server variables, which the toolkit wri
 
 | Variable | Used in | Meaning |
 |---|---|---|
-| `M365_TENANT_ID`, `M365_CLIENT_ID`, `M365_CLIENT_SECRET` | [getGraphData/index.js:45-47](/home/mihai.nicolae/projects/edw/eea/eionet2-dashboard/api/getGraphData/index.js#L45-L47) | AAD app credentials for the on-behalf-of / app-only Graph calls. The function returns HTTP 500 with `Missing required M365_* configuration for OBO.` if any is missing |
-| `M365_AUTHORITY_HOST` | [getGraphData/index.js:48](/home/mihai.nicolae/projects/edw/eea/eionet2-dashboard/api/getGraphData/index.js#L48) | Optional, defaults to `https://login.microsoftonline.com` |
-| `GRAPH_SCOPES` | [getGraphData/index.js:49](/home/mihai.nicolae/projects/edw/eea/eionet2-dashboard/api/getGraphData/index.js#L49) | Optional, comma or space separated. Defaults to `https://graph.microsoft.com/.default`. Not present in any env file |
-| `REACT_APP_REPORTNET3_KEY` | [getReportingData/index.js:10](/home/mihai.nicolae/projects/edw/eea/eionet2-dashboard/api/getReportingData/index.js#L10) | Reportnet 3 API authorization key. The `REACT_APP_` prefix is misleading, this is a **server-side secret**, it is never used by the frontend |
+| `M365_TENANT_ID`, `M365_CLIENT_ID`, `M365_CLIENT_SECRET` | [auth.js:12-14](/home/mihai.nicolae/projects/edw/eea/eionet2-dashboard/api/lib/auth.js#L12-L14) | AAD app credentials for the on-behalf-of / app-only Graph calls. The function returns HTTP 500 with `Missing required M365_* configuration for OBO.` if any is missing |
+| `M365_AUTHORITY_HOST` | [auth.js:15](/home/mihai.nicolae/projects/edw/eea/eionet2-dashboard/api/lib/auth.js#L15) | Optional, defaults to `https://login.microsoftonline.com` |
+| `GRAPH_SCOPES` | [auth.js:33](/home/mihai.nicolae/projects/edw/eea/eionet2-dashboard/api/lib/auth.js#L33) | Optional, comma or space separated. Defaults to `https://graph.microsoft.com/.default`. Not present in any env file |
+| `SHAREPOINT_SITE_ID`, `CONFIGURATION_LIST_ID` | [auth.js:78-79](/home/mihai.nicolae/projects/edw/eea/eionet2-dashboard/api/lib/auth.js#L78-L79) | Same values as the frontend's `REACT_APP_SHAREPOINT_SITE_ID` / `REACT_APP_CONFIGURATION_LIST_ID`. The function reads the configuration list itself to know which site, lists and sender mailbox the client may reach (see [requestPolicy.js](/home/mihai.nicolae/projects/edw/eea/eionet2-dashboard/api/lib/requestPolicy.js)), and returns HTTP 500 with `Missing required SHAREPOINT_SITE_ID / CONFIGURATION_LIST_ID configuration.` if either is missing |
 | `FUNCTIONS_WORKER_RUNTIME`, `AzureWebJobsStorage` | Azure Functions host | Standard Functions host settings, also present in `api/local.settings.json` |
 
 `ALLOWED_APP_IDS`, `M365_APPLICATION_ID_URI` and `API_ENDPOINT` are set by the toolkit and by `function.bicep`, but no application code reads them. `SQL_ENDPOINT`, `SQL_DATABASE_NAME`, `SQL_USER_NAME`, `SQL_PASSWORD` in `api/.env.teamsfx.local` are empty scaffolding leftovers.
 
 ### 3.3 Cloud gap to be aware of
 
-`function.bicep` provisions `API_ENDPOINT`, `ALLOWED_APP_IDS`, `M365_*` and `IDENTITY_ID` as Function App app settings, but **not** `REACT_APP_REPORTNET3_KEY`. In `dev` and `Prod_EEA` that key must be set manually as an application setting on the Function App, otherwise the reporting tab silently gets an empty key. Because the bicep merges with `currentAppSettings`, a manually added setting survives re-provisioning.
+`function.bicep` provisions `API_ENDPOINT`, `ALLOWED_APP_IDS`, `M365_*` and `IDENTITY_ID` as Function App app settings, but **not** `SHAREPOINT_SITE_ID` or `CONFIGURATION_LIST_ID`. In `dev` and `Prod_EEA` these must be set manually as application settings on the Function App; without them every `graphData` call fails with HTTP 500. Because the bicep merges with `currentAppSettings`, a manually added setting survives re-provisioning.
 
 ### 3.4 Dead variables still present in the env files
 
@@ -103,7 +103,7 @@ Prerequisites: the Node version from `.nvmrc`, the Teams Toolkit VS Code extensi
    3.2 `REACT_APP_CONFIGURATION_LIST_ID`
    3.3 `REACT_APP_INSIGHTS_CONNECTION` (optional locally)
    And to `api/.env.teamsfx.local`:
-   3.4 `REACT_APP_REPORTNET3_KEY` (only needed if you work on the reporting tab)
+   3.4 `SHAREPOINT_SITE_ID` and `CONFIGURATION_LIST_ID` (the same values as 3.1 and 3.2)
    Ask a team member for the current dev values, or copy them from `env/.env.dev` if you have it. Never commit them.
 
 4. **Run**
@@ -114,8 +114,9 @@ Prerequisites: the Node version from `.nvmrc`, the Teams Toolkit VS Code extensi
 5. **Common failure modes**
    5.1 API returns 500 `Missing required M365_* configuration for OBO.` → `api/.env.teamsfx.local` is missing or you started the API with plain `npm run dev`.
    5.2 Grids are empty and the console shows 404s from Graph → `REACT_APP_SHAREPOINT_SITE_ID` or `REACT_APP_CONFIGURATION_LIST_ID` is not set (step 3).
-   5.3 Browser refuses `https://localhost:53000` → the dev certificate was not trusted; re-run the `prepare local environment` task, and check that `SSL_CRT_FILE` / `SSL_KEY_FILE` in `tabs/.env.teamsfx.local` point to files that exist.
-   5.4 Values in `env/.env.local` such as `SSL_CRT_FILE`, `DOTNET_PATH` and the Simple Auth path contain **absolute paths of the machine that generated them**. Never reuse someone else's `env/.env.local`; regenerate your own.
+   5.3 API returns 403 `This request is not allowed.` → the request is not in the allowlist in [requestPolicy.js](/home/mihai.nicolae/projects/edw/eea/eionet2-dashboard/api/lib/requestPolicy.js). A new Graph call, list or written field in the frontend must be added there too. The function log names the rejected method and path.
+   5.4 Browser refuses `https://localhost:53000` → the dev certificate was not trusted; re-run the `prepare local environment` task, and check that `SSL_CRT_FILE` / `SSL_KEY_FILE` in `tabs/.env.teamsfx.local` point to files that exist.
+   5.5 Values in `env/.env.local` such as `SSL_CRT_FILE`, `DOTNET_PATH` and the Simple Auth path contain **absolute paths of the machine that generated them**. Never reuse someone else's `env/.env.local`; regenerate your own.
 
 ---
 
