@@ -120,6 +120,83 @@ describe('apiProvider', () => {
     expect(axios.default.request).toHaveBeenCalledTimes(1);
   });
 
+  test('getConfiguration shares one request between concurrent callers', async () => {
+    const axios = require('axios');
+    const { getConfiguration } = require('./apiProvider');
+
+    axios.default.request.mockResolvedValue({
+      data: {
+        graphClientMessage: {
+          value: [{ fields: { Title: 'LoggingListId', Value: 'log-list-id' } }],
+        },
+      },
+    });
+
+    const [first, second, third] = await Promise.all([
+      getConfiguration(),
+      getConfiguration(),
+      getConfiguration(),
+    ]);
+
+    expect(second).toBe(first);
+    expect(third).toBe(first);
+    expect(axios.default.request).toHaveBeenCalledTimes(1);
+  });
+
+  test('getConfiguration reads every page of the configuration list', async () => {
+    const axios = require('axios');
+    const { getConfiguration } = require('./apiProvider');
+    const nextLink = 'https://graph.microsoft.com/v1.0/sites/site-id/lists/cfg-list-id/items?$skiptoken=2';
+
+    axios.default.request
+      .mockResolvedValueOnce({
+        data: {
+          graphClientMessage: {
+            value: [{ fields: { Title: 'LoggingListId', Value: 'log-list-id' } }],
+            '@odata.nextLink': nextLink,
+          },
+        },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          graphClientMessage: {
+            value: [{ fields: { Title: 'FromEmailAddress', Value: 'from@example.org' } }],
+          },
+        },
+      });
+
+    const configuration = await getConfiguration();
+
+    expect(configuration).toEqual({
+      LoggingListId: 'log-list-id',
+      FromEmailAddress: 'from@example.org',
+      SharepointSiteId: 'site-id',
+    });
+    expect(axios.default.request.mock.calls[1][0].params.path).toBe(nextLink);
+  });
+
+  test('getConfiguration retries after a failed load', async () => {
+    const axios = require('axios');
+    const { getConfiguration } = require('./apiProvider');
+
+    axios.default.request
+      .mockRejectedValueOnce({ requiresLogin: true })
+      .mockResolvedValueOnce({
+        data: {
+          graphClientMessage: {
+            value: [{ fields: { Title: 'LoggingListId', Value: 'log-list-id' } }],
+          },
+        },
+      });
+
+    expect(await getConfiguration()).toBeUndefined();
+    expect(await getConfiguration()).toEqual({
+      LoggingListId: 'log-list-id',
+      SharepointSiteId: 'site-id',
+    });
+    expect(axios.default.request).toHaveBeenCalledTimes(2);
+  });
+
   test('apiGet rethrows and skips logging when requiresLogin is true', async () => {
     const axios = require('axios');
     const { apiGet } = require('./apiProvider');

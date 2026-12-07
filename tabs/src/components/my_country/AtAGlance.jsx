@@ -26,7 +26,7 @@ const isWorkingGroup = (group) => group.toLowerCase().startsWith(Constants.Worki
     return {
       id: consultation.id,
       Name: consultation.Title,
-      Date: consultation.Deadline,
+      Date: consultation.Startdate,
       Link: consultation.Linktofolder || consultation.ItemLink,
     };
   };
@@ -85,13 +85,13 @@ export function AtAGlance({
         const allMeetings = loadedMeetings.filter((m) => m.Year == i && m.IsPast),
           allConsultations = loadedConsultations.filter(
             (c) =>
-              c.Deadline.getFullYear() == i &&
+              c.Startdate.getFullYear() == i &&
               c.Deadline < nowDate &&
               c.ConsultationType == Constants.ConsultationType.Consultation,
           ),
           allSurveys = loadedConsultations.filter(
             (c) =>
-              c.Deadline.getFullYear() == i &&
+              c.Startdate.getFullYear() == i &&
               c.Deadline < nowDate &&
               c.ConsultationType == Constants.ConsultationType.Survey,
           );
