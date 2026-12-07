@@ -48,14 +48,14 @@ The data is diplayed separately per year, for the number of years configured in 
 - The total count of consultations is computed using the following condition: 
 
     ```
-    Year of the Deadline (finalisation date) = selected year 
+    Year when it was opened (Startdate) = selected year 
     AND Deadline < Today 
     AND ConsultationType = 'Consultation' 
     AND IsECConsultation IN (Eionet-and-EC, Eionet-only, N/A) 
     AND (EionetGroups has at least a non WorkingGroup OR EionetGroups is empty)
     ```
 
-- Consultations are loaded starting from 1 January of (current year - number of displayed years), based on Startdate. One that started before this interval is not counted, even if it finalises in a displayed year.
+- Consultations are loaded starting from 1 January of (current year - number of displayed years), based on Startdate, so every consultation opened in a displayed year is loaded.
 
 - The number of consultations for which the country has responded is computed with the following condition added to the list obtained with total condition:  
 
@@ -67,7 +67,7 @@ The data is diplayed separately per year, for the number of years configured in 
 - The total count of enquiries is computed using the following condition: 
 
     ```
-    Year of the Deadline (finalisation date) = selected year 
+    Year when it was opened (Startdate) = selected year 
     AND Deadline < Today 
     AND ConsultationType = 'Enquiry' 
     AND IsECConsultation IN (Eionet-and-EC, Eionet-only, N/A) 
@@ -99,5 +99,5 @@ The data is diplayed separately per year, for the number of years configured in 
 
 ## Info popups for the yearly cards
 
-Every row shows the title and a date: the start date for events, the deadline (finalisation date) for consultations and enquiries. The title links to the folder of the item (Linktofolder) or, when that is empty, to the item in the sharepoint list.
+Every row shows the title and a date: the start date for events, consultations and enquiries. The title links to the folder of the item (Linktofolder) or, when that is empty, to the item in the sharepoint list.
 
